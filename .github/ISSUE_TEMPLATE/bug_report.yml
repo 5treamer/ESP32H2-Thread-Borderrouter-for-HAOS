@@ -1,0 +1,83 @@
+name: Bug report
+description: Problem with the RCP firmware together with the OpenThread Border Router add-on
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. Before posting, remove:
+        - network key, PSKc and "Active dataset TLVs"
+        - the serial number in the device path (`usb-Espressif_USB_JTAG_serial_debug_unit_<MAC>-if00` contains the board's MAC address)
+        - IP addresses, host names, network names
+  - type: input
+    id: firmware
+    attributes:
+      label: Firmware version
+      description: Release tag (e.g. v1.0.0) or SHA256 of the flashed merged-binary.bin
+    validations:
+      required: true
+  - type: input
+    id: ha_version
+    attributes:
+      label: Home Assistant version
+      description: "Settings > About (Core, Supervisor, Operating System)"
+      placeholder: "Core 2026.10.x, Supervisor 2026.10.x, OS 18.x"
+    validations:
+      required: true
+  - type: input
+    id: addon_version
+    attributes:
+      label: OpenThread Border Router add-on version
+      description: "Beta option on or off?"
+      placeholder: "3.3.0, beta: off"
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: "Add-on configuration: device"
+      placeholder: "/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_<redacted>-if00"
+    validations:
+      required: true
+  - type: input
+    id: baudrate
+    attributes:
+      label: "Add-on configuration: baudrate"
+      placeholder: "460800"
+    validations:
+      required: true
+  - type: dropdown
+    id: flow_control
+    attributes:
+      label: "Add-on configuration: flow control"
+      options:
+        - "off"
+        - "on"
+    validations:
+      required: true
+  - type: textarea
+    id: other_config
+    attributes:
+      label: Other changed add-on options (optional)
+      description: Easiest is to copy the configuration in YAML mode.
+      render: yaml
+  - type: textarea
+    id: addon_log
+    attributes:
+      label: Add-on log
+      description: "Settings > Add-ons > OpenThread Border Router > Log, complete from add-on start"
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: hardware
+    attributes:
+      label: Hardware info (optional)
+      description: "Settings > System > Hardware > All hardware > entry usb-Espressif_USB_JTAG..."
+      render: text
+  - type: textarea
+    id: observation
+    attributes:
+      label: Observation
+      description: What was done, what happened, what was expected? USB port (2.0/3.0), extension cable, Ethernet or Wi-Fi?
