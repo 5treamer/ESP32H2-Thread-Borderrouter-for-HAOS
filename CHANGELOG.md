@@ -7,9 +7,10 @@ Versions correspond to Git tags and GitHub releases.
 ## [Unreleased]
 
 ### Configuration
-- `CONFIG_OPENTHREAD_LINK_METRICS=y`. Rationale: Thread 1.2 Link Metrics subject in the RCP
-  (Enhanced-ACK based probing), so neighbours can request link quality data in ACKs.
-  Not yet tested on hardware.
+- Link Metrics (Enhanced-ACK probing) in the RCP: not enabled [confirmed]. With
+  `CONFIG_OPENTHREAD_LINK_METRICS=y` the link fails with undefined `otLinkMetricsEnhAckGenData`
+  and `otLinkMetricsConfigureEnhAckProbing`: the RCP source list of ESP-IDF v5.5.6
+  (`srcs_radio.cmake`) does not contain `examples/platforms/utils/link_metrics.cpp`.
 - CSL: no change. The border router is CSL transmitter; scheduling runs on the host and the RCP
   already reports `OT_RADIO_CAPS_TRANSMIT_TIMING`. `CONFIG_OPENTHREAD_CSL_ENABLE` (CSL receiver,
   for a sleeping radio) is not needed.
@@ -21,7 +22,7 @@ Versions correspond to Git tags and GitHub releases.
   `sdkconfig.defaults.2mb`, only `CONFIG_ESPTOOLPY_FLASHSIZE_2MB=y`). Rationale: 2 MB boards
   (`ESP32-H2FH2`) do not boot a 4 MB image. The partition table fits into 2 MB.
 - `scripts/build.sh` takes the flash size as argument, output in `out/<size>/`; checks
-  `CONFIG_OPENTHREAD_LINK_METRICS=y` and that `CONFIG_OPENTHREAD_DIAG` is not set.
+  that `CONFIG_OPENTHREAD_DIAG` is not set.
 - Workflow: build matrix over both flash sizes; release contains both images.
 - Release file names changed: `merged-binary.bin` is now `merged-binary-4MB.bin`.
 

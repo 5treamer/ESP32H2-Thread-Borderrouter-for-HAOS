@@ -34,11 +34,9 @@ CONFIG_OPENTHREAD_SRP_CLIENT=n
 CONFIG_OPENTHREAD_DNS_CLIENT=n
 CONFIG_OPENTHREAD_TASK_SIZE=3072
 
-# PROJECT: Thread 1.2 Link Metrics (Enhanced-ACK based probing) in the RCP.
-# Defines OPENTHREAD_CONFIG_MLE_LINK_METRICS_SUBJECT_ENABLE so that the radio adds the
-# Link Metrics IE to Enhanced ACKs when the host configures probing for a neighbour.
-# Selects OPENTHREAD_TIMING_OPTIMIZATION (already set below) and IEEE802154_TIMING_OPTIMIZATION.
-CONFIG_OPENTHREAD_LINK_METRICS=y
+# Not set on purpose: CONFIG_OPENTHREAD_LINK_METRICS. In ESP-IDF v5.5.6 the RCP source list
+# (components/openthread/srcs_radio.cmake) lacks examples/platforms/utils/link_metrics.cpp,
+# so the link fails (undefined otLinkMetricsEnhAckGenData / ConfigureEnhAckProbing).
 CONFIG_OPENTHREAD_CONSOLE_ENABLE=n
 
 # PROJECT: RCP transport = USB-Serial-JTAG

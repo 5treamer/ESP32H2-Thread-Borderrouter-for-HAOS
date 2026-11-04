@@ -205,7 +205,6 @@ Deviations:
 | `CONFIG_ESP_CONSOLE_SECONDARY_USB_SERIAL_JTAG` | `y` (required dependency) | `components/esp_system/Kconfig` |
 | `CONFIG_BOOTLOADER_LOG_LEVEL_NONE` | `y` (original: ERROR) | `components/bootloader/Kconfig.log` |
 | `CONFIG_ESPTOOLPY_FLASHSIZE_4MB` / `_2MB` | `y` (per variant, 2 MB via `sdkconfig.defaults.2mb`) | `components/esptool_py/Kconfig.projbuild` |
-| `CONFIG_OPENTHREAD_LINK_METRICS` | `y` (original: not set) | `components/openthread/Kconfig` |
 
 `scripts/build.sh` checks after `set-target` that these options are present in the generated
 `sdkconfig`, because Kconfig drops options with unmet dependencies without error. It also fails
@@ -213,17 +212,17 @@ if `CONFIG_OPENTHREAD_DIAG` (factory/RF test mode) is enabled.
 
 ### Thread 1.2 features: CSL and Link Metrics
 
-- Link Metrics: `CONFIG_OPENTHREAD_LINK_METRICS=y` enables the Link Metrics subject in the RCP
-  (`OPENTHREAD_CONFIG_MLE_LINK_METRICS_SUBJECT_ENABLE`). When the host configures
-  Enhanced-ACK based probing for a neighbour, the radio adds the Link Metrics IE (LQI, link
-  margin, RSSI) to its Enhanced ACKs. MLE-based Link Metrics queries are handled by the host.
+- Link Metrics: MLE-based Link Metrics queries are handled by the host. Enhanced-ACK based
+  probing would need `CONFIG_OPENTHREAD_LINK_METRICS=y` in the RCP, but in ESP-IDF v5.5.6 the RCP
+  build does not compile `examples/platforms/utils/link_metrics.cpp`
+  (`components/openthread/srcs_radio.cmake`), so linking fails. It is therefore not enabled.
 - CSL (Coordinated Sampled Listening): a border router acts as CSL transmitter for synchronized
   sleepy end devices (SSED). CSL scheduling runs on the host; the RCP only has to send frames at
   a given time, which it already reports (`OT_RADIO_CAPS_TRANSMIT_TIMING` in
   `esp_openthread_radio.c`). `CONFIG_OPENTHREAD_CSL_ENABLE` only enables the CSL receiver role
   (the radio itself sleeping) and is therefore not set.
 
-Both features are used only if the host (OTBR add-on) and the end devices use them.
+CSL is used only if the host (OTBR add-on) and the end devices use it.
 
 ### Repository layout
 

@@ -86,7 +86,6 @@ for opt in \
   'CONFIG_LOG_DEFAULT_LEVEL_NONE=y' \
   'CONFIG_BOOTLOADER_LOG_LEVEL_NONE=y' \
   'CONFIG_OPENTHREAD_LOG_LEVEL_NONE=y' \
-  'CONFIG_OPENTHREAD_LINK_METRICS=y' \
   "CONFIG_ESPTOOLPY_FLASHSIZE=\"${FLASH_SIZE}\""; do
   if grep -qxF "${opt}" sdkconfig; then
     echo "OK         ${opt}" | tee -a "${LOG}"
