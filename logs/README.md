@@ -9,7 +9,7 @@ Content (same fields as the "Bug report" issue template):
 
 ```markdown
 ## Versions
-- Firmware release (tag) or SHA256 of the flashed merged-binary.bin:
+- Firmware release (tag) or SHA256 of the flashed merged-binary-*.bin:
 - Home Assistant Core:            (Settings > About)
 - Home Assistant OS / Supervisor:
 - OpenThread Border Router add-on version:

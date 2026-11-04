@@ -27,22 +27,28 @@ Contents:
 
 Download from the [latest release](../../releases/latest):
 
-- `merged-binary.bin`: single merged image (bootloader, partition table, application), flash at `0x0`
-- `merged-binary.bin.sha256`: checksum
-- `versions.txt`, `sdkconfig`: build information
+- `merged-binary-4MB.bin`: single merged image (bootloader, partition table, application) for
+  boards with 4 MB flash or more, flash at `0x0`
+- `merged-binary-2MB.bin`: the same for boards with 2 MB flash (see [Flash size](#flash-size))
+- `*.sha256`: checksums
+- `versions.txt`, `sdkconfig-4MB`, `sdkconfig-2MB`: build information
 
-Verify the checksum in the download folder:
+Verify the checksum in the download folder (example for the 4 MB image):
 
 ```bash
-sha256sum -c merged-binary.bin.sha256
+sha256sum -c merged-binary-4MB.bin.sha256
 ```
 
-On macOS use `shasum -a 256 -c merged-binary.bin.sha256`. Expected output: `merged-binary.bin: OK`.
+On macOS use `shasum -a 256 -c merged-binary-4MB.bin.sha256`. Expected output:
+`merged-binary-4MB.bin: OK`.
 
 ## Flash size
 
-The image is built for 4 MB flash (`CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y`). Boards are sold with
-different flash sizes, so check yours:
+Two images are built that differ only in the flash size in the image header:
+`merged-binary-4MB.bin` (`CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y`) and `merged-binary-2MB.bin`
+(`CONFIG_ESPTOOLPY_FLASHSIZE_2MB=y`, overlay `sdkconfig.defaults.2mb`). Firmware, features and
+partition table are identical; the partition table (application ends at `0x110000`) fits into
+2 MB. Boards are sold with different flash sizes, so check yours:
 
 - After connecting in esptool-js (see below), the output shows `Flash ID: xxxxxx`. The first two
   hex digits encode the size: `15` = 2 MB, `16` = 4 MB, `17` = 8 MB. Example: `1640c8` = 4 MB.
@@ -50,11 +56,9 @@ different flash sizes, so check yours:
 
 A 4 MB image does not boot on a 2 MB chip (ESP-IDF aborts with
 `Detected size(2048k) smaller than the size in the binary image header(4096k)`; this message
-is not visible because the console is not on USB). For 2 MB boards, replace
-`CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y` with `CONFIG_ESPTOOLPY_FLASHSIZE_2MB=y` in
-`sdkconfig.defaults`, change the check `CONFIG_ESPTOOLPY_FLASHSIZE="4MB"` in `scripts/build.sh`
-to `"2MB"` and rebuild. The partition table (application ends at `0x110000`) fits into 2 MB.
-Larger flash (8 MB and more) works without changes.
+is not visible because the console is not on USB). Use `merged-binary-2MB.bin` for 2 MB boards
+and `merged-binary-4MB.bin` for 4 MB boards. Larger flash (8 MB and more) works with the
+4 MB image.
 
 ## Flashing
 
@@ -75,7 +79,8 @@ Requirement: a USB data cable (charge-only cables do not work).
 3. Open <https://espressif.github.io/esptool-js/>, click Connect, select the port.
    The output should show `Chip is ESP32-H2`. Note the `Flash ID` (see [Flash size](#flash-size)).
 4. Optional for previously used boards: Erase Flash.
-5. Program: Flash Address `0x0`, file `merged-binary.bin`. Leave Flash Mode, Flash Frequency
+5. Program: Flash Address `0x0`, file `merged-binary-4MB.bin` (or `merged-binary-2MB.bin`, see
+   [Flash size](#flash-size)). Leave Flash Mode, Flash Frequency
    and Flash Size at `keep`. Click Program. The log ends with `Hash of data verified`.
 6. Unplug and replug the board (or press RESET).
 
@@ -199,17 +204,34 @@ Deviations:
 | `CONFIG_ESP_CONSOLE_UART_DEFAULT` | `y` (UART0) | `components/esp_system/Kconfig` |
 | `CONFIG_ESP_CONSOLE_SECONDARY_USB_SERIAL_JTAG` | `y` (required dependency) | `components/esp_system/Kconfig` |
 | `CONFIG_BOOTLOADER_LOG_LEVEL_NONE` | `y` (original: ERROR) | `components/bootloader/Kconfig.log` |
-| `CONFIG_ESPTOOLPY_FLASHSIZE_4MB` | `y` (assumption) | `components/esptool_py/Kconfig.projbuild` |
+| `CONFIG_ESPTOOLPY_FLASHSIZE_4MB` / `_2MB` | `y` (per variant, 2 MB via `sdkconfig.defaults.2mb`) | `components/esptool_py/Kconfig.projbuild` |
+| `CONFIG_OPENTHREAD_LINK_METRICS` | `y` (original: not set) | `components/openthread/Kconfig` |
 
 `scripts/build.sh` checks after `set-target` that these options are present in the generated
-`sdkconfig`, because Kconfig drops options with unmet dependencies without error.
+`sdkconfig`, because Kconfig drops options with unmet dependencies without error. It also fails
+if `CONFIG_OPENTHREAD_DIAG` (factory/RF test mode) is enabled.
+
+### Thread 1.2 features: CSL and Link Metrics
+
+- Link Metrics: `CONFIG_OPENTHREAD_LINK_METRICS=y` enables the Link Metrics subject in the RCP
+  (`OPENTHREAD_CONFIG_MLE_LINK_METRICS_SUBJECT_ENABLE`). When the host configures
+  Enhanced-ACK based probing for a neighbour, the radio adds the Link Metrics IE (LQI, link
+  margin, RSSI) to its Enhanced ACKs. MLE-based Link Metrics queries are handled by the host.
+- CSL (Coordinated Sampled Listening): a border router acts as CSL transmitter for synchronized
+  sleepy end devices (SSED). CSL scheduling runs on the host; the RCP only has to send frames at
+  a given time, which it already reports (`OT_RADIO_CAPS_TRANSMIT_TIMING` in
+  `esp_openthread_radio.c`). `CONFIG_OPENTHREAD_CSL_ENABLE` only enables the CSL receiver role
+  (the radio itself sleeping) and is therefore not set.
+
+Both features are used only if the host (OTBR add-on) and the end devices use them.
 
 ### Repository layout
 
 | Path | Content |
 |---|---|
 | `CMakeLists.txt`, `main/`, `partitions.csv` | unmodified copy of `examples/openthread/ot_rcp` (ESP-IDF v5.5.6) |
-| `sdkconfig.defaults` | project configuration |
+| `sdkconfig.defaults` | project configuration (4 MB variant) |
+| `sdkconfig.defaults.2mb` | overlay for the 2 MB variant (flash size only) |
 | `dependencies.lock` | pinned component versions and hashes |
 | `scripts/build.sh` | build, configuration check, merge-bin, checksum, version info |
 | `.github/workflows/build.yml` | CI build and release |
@@ -229,12 +251,16 @@ The workflow `.github/workflows/build.yml` runs in the container `espressif/idf:
 
 - Triggers: manual (Actions > Build ESP32-H2 OpenThread RCP > Run workflow), push of a tag `v*`,
   or a release published in the GitHub UI.
-- Steps: `idf.py set-target esp32h2`, configuration check, `idf.py build`,
-  `idf.py merge-bin -o merged-binary.bin`, SHA256.
-- Artifacts: `firmware` (image and checksum) and, also on failure, `build-logs`
+- Matrix: one job per flash size (`4MB`, `2MB`), each running `scripts/build.sh <size>`.
+  Locally (inside the container): `./scripts/build.sh 4MB` or `./scripts/build.sh 2MB`,
+  output in `out/<size>/`.
+- Steps: `idf.py -D SDKCONFIG_DEFAULTS=... set-target esp32h2`, configuration check,
+  `idf.py build`, `idf.py merge-bin -o merged-binary-<size>.bin`, SHA256.
+- Artifacts: `firmware-<size>` (image and checksum) and, also on failure, `build-logs-<size>`
   (`build.log`, `sdkconfig`, `versions.txt`, `flasher_args.json`, `dependencies.lock`).
 - Release: for a tag `v*` the workflow creates the release or attaches the files to an
-  existing one (`merged-binary.bin`, `.sha256`, `versions.txt`, `sdkconfig`).
+  existing one (`merged-binary-4MB.bin`, `merged-binary-2MB.bin`, `.sha256` files,
+  `versions.txt`, `sdkconfig-4MB`, `sdkconfig-2MB`).
 
 Create a release either in the GitHub UI (Releases > Draft a new release > choose a new tag such
 as `v1.0.1` > Publish release; the files are attached a few minutes later) or by pushing a tag:

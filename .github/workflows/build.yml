@@ -18,6 +18,10 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        flash_size: [4MB, 2MB]
     container:
       # Pinned by tag and digest.
       image: espressif/idf:v5.5.6@sha256:bf72fe7a15c22849a9a94147301165a545fb8905d97c176cf748e3e4614cac84
@@ -32,45 +36,46 @@ jobs:
         run: git config --global --add safe.directory '*'
 
       - name: Build and merge-bin
-        run: ./scripts/build.sh
+        run: ./scripts/build.sh "${{ matrix.flash_size }}"
 
       - name: Versions in job summary and log
         if: always()
         run: |
+          D="out/${{ matrix.flash_size }}"
           {
-            echo '### Versions'
+            echo '### Versions (${{ matrix.flash_size }})'
             echo '```'
-            cat out/versions.txt 2>/dev/null || echo "versions.txt missing"
+            cat "$D/versions.txt" 2>/dev/null || echo "versions.txt missing"
             echo '```'
-            echo '### SHA256'
+            echo '### SHA256 (${{ matrix.flash_size }})'
             echo '```'
-            cat out/merged-binary.bin.sha256 2>/dev/null || echo "no image built"
+            cat "$D/merged-binary-${{ matrix.flash_size }}.bin.sha256" 2>/dev/null || echo "no image built"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-          echo "===== versions.txt"; cat out/versions.txt 2>/dev/null
-          echo "===== dependencies.lock"; cat out/dependencies.lock 2>/dev/null
+          echo "===== versions.txt"; cat "$D/versions.txt" 2>/dev/null
+          echo "===== dependencies.lock"; cat "$D/dependencies.lock" 2>/dev/null
           echo "===== end"
 
       - name: Upload artifact (firmware)
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: firmware
+          name: firmware-${{ matrix.flash_size }}
           path: |
-            out/merged-binary.bin
-            out/merged-binary.bin.sha256
+            out/${{ matrix.flash_size }}/merged-binary-${{ matrix.flash_size }}.bin
+            out/${{ matrix.flash_size }}/merged-binary-${{ matrix.flash_size }}.bin.sha256
           if-no-files-found: error
 
       - name: Upload artifact (logs, sdkconfig, versions; always)
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: build-logs
+          name: build-logs-${{ matrix.flash_size }}
           path: |
-            out/build.log
-            out/sdkconfig
-            out/versions.txt
-            out/flasher_args.json
-            out/dependencies.lock
+            out/${{ matrix.flash_size }}/build.log
+            out/${{ matrix.flash_size }}/sdkconfig
+            out/${{ matrix.flash_size }}/versions.txt
+            out/${{ matrix.flash_size }}/flasher_args.json
+            out/${{ matrix.flash_size }}/dependencies.lock
           if-no-files-found: warn
 
   release:
@@ -86,30 +91,39 @@ jobs:
         with:
           path: dl
 
-      - name: Verify checksum
-        run: cd dl/firmware && sha256sum -c merged-binary.bin.sha256
+      - name: Verify checksums and collect files
+        run: |
+          set -e
+          mkdir rel
+          for S in 4MB 2MB; do
+            (cd "dl/firmware-$S" && sha256sum -c "merged-binary-$S.bin.sha256")
+            cp "dl/firmware-$S/merged-binary-$S.bin" "dl/firmware-$S/merged-binary-$S.bin.sha256" rel/
+            cp "dl/build-logs-$S/sdkconfig" "rel/sdkconfig-$S"
+          done
+          cp dl/build-logs-4MB/versions.txt rel/versions.txt
 
       - name: Create release or attach files
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
-          FILES="dl/firmware/merged-binary.bin dl/firmware/merged-binary.bin.sha256 dl/build-logs/versions.txt dl/build-logs/sdkconfig"
+          FILES="$(ls rel/* | tr '\n' ' ')"
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             # Release already exists (e.g. created in the GitHub UI): only attach files.
             gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber $FILES
           else
             {
-              echo "ESP32-H2 OpenThread RCP (USB-Serial-JTAG). Flash merged-binary.bin at 0x0."
+              echo "ESP32-H2 OpenThread RCP (USB-Serial-JTAG). Flash at 0x0:"
+              echo "merged-binary-4MB.bin for 4 MB boards, merged-binary-2MB.bin for 2 MB boards."
               echo
               echo "SHA256:"
               echo '```'
-              cat dl/firmware/merged-binary.bin.sha256
+              cat rel/*.sha256
               echo '```'
               echo
               echo "Versions:"
               echo '```'
-              cat dl/build-logs/versions.txt
+              cat rel/versions.txt
               echo '```'
               echo
               echo "Changes: see CHANGELOG.md"

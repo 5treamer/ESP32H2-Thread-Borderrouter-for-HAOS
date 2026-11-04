@@ -14,7 +14,7 @@ body:
     id: firmware
     attributes:
       label: Firmware version
-      description: Release tag (e.g. v1.0.0) or SHA256 of the flashed merged-binary.bin
+      description: Release tag (e.g. v1.0.0) or SHA256 of the flashed merged-binary-*.bin
     validations:
       required: true
   - type: input

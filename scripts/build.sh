@@ -2,17 +2,29 @@
 # Builds the RCP firmware and a single merged image (flash at 0x0).
 # Runs inside the espressif/idf:<version> container; no local ESP-IDF required.
 #
-# Output in ./out/:
-#   merged-binary.bin          flash image, address 0x0
-#   merged-binary.bin.sha256   SHA256 checksum (sha256sum format)
+# Usage: scripts/build.sh [4MB|2MB]     (default: 4MB)
+#   4MB: sdkconfig.defaults
+#   2MB: sdkconfig.defaults + sdkconfig.defaults.2mb (only the flash size differs)
+#
+# Output in ./out/<size>/:
+#   merged-binary-<size>.bin          flash image, address 0x0
+#   merged-binary-<size>.bin.sha256   SHA256 checksum (sha256sum format)
 #   build.log                  full build log
 #   sdkconfig                  resulting configuration
 #   versions.txt               IDF / OpenThread / Spinel versions
 #   flasher_args.json          individual images and offsets
 set -uo pipefail
 
+FLASH_SIZE="${1:-4MB}"
+case "${FLASH_SIZE}" in
+  4MB) DEFAULTS="sdkconfig.defaults" ;;
+  2MB) DEFAULTS="sdkconfig.defaults;sdkconfig.defaults.2mb" ;;
+  *) echo "usage: $0 [4MB|2MB]" >&2; exit 64 ;;
+esac
+IMAGE="merged-binary-${FLASH_SIZE}.bin"
+
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-OUT="${PROJECT_DIR}/out"
+OUT="${PROJECT_DIR}/out/${FLASH_SIZE}"
 mkdir -p "${OUT}"
 LOG="${OUT}/build.log"
 : > "${LOG}"
@@ -59,9 +71,10 @@ finish() {
 trap finish EXIT
 
 set -e
-log "set-target esp32h2"
-# set-target deletes an existing sdkconfig and regenerates it from sdkconfig.defaults.
-idf.py set-target esp32h2 2>&1 | tee -a "${LOG}"
+log "set-target esp32h2 (flash ${FLASH_SIZE}, defaults: ${DEFAULTS})"
+# set-target deletes an existing sdkconfig and regenerates it from the defaults files.
+# The value is cached in CMakeCache, so the build and merge-bin steps below use it too.
+idf.py -D SDKCONFIG_DEFAULTS="${DEFAULTS}" set-target esp32h2 2>&1 | tee -a "${LOG}"
 
 log "configuration check"
 # Kconfig silently drops options whose dependencies are not met; fail in that case.
@@ -73,7 +86,8 @@ for opt in \
   'CONFIG_LOG_DEFAULT_LEVEL_NONE=y' \
   'CONFIG_BOOTLOADER_LOG_LEVEL_NONE=y' \
   'CONFIG_OPENTHREAD_LOG_LEVEL_NONE=y' \
-  'CONFIG_ESPTOOLPY_FLASHSIZE="4MB"'; do
+  'CONFIG_OPENTHREAD_LINK_METRICS=y' \
+  "CONFIG_ESPTOOLPY_FLASHSIZE=\"${FLASH_SIZE}\""; do
   if grep -qxF "${opt}" sdkconfig; then
     echo "OK         ${opt}" | tee -a "${LOG}"
   else
@@ -81,7 +95,7 @@ for opt in \
     exit 2
   fi
 done
-for opt in CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG CONFIG_OPENTHREAD_CONSOLE_ENABLE CONFIG_OPENTHREAD_CLI; do
+for opt in CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG CONFIG_OPENTHREAD_CONSOLE_ENABLE CONFIG_OPENTHREAD_CLI CONFIG_OPENTHREAD_DIAG; do
   if grep -qx "${opt}=y" sdkconfig; then
     echo "FORBIDDEN  ${opt}=y" | tee -a "${LOG}"
     exit 2
@@ -103,14 +117,14 @@ if git -C "${PROJECT_DIR}" ls-files --error-unmatch dependencies.lock >/dev/null
 fi
 
 log "merge-bin"
-idf.py merge-bin -o merged-binary.bin 2>&1 | tee -a "${LOG}"
-MERGED="$(find build -maxdepth 1 -name merged-binary.bin | head -1)"
-[ -n "${MERGED}" ] || MERGED="merged-binary.bin"
-cp "${MERGED}" "${OUT}/merged-binary.bin"
+idf.py merge-bin -o "${IMAGE}" 2>&1 | tee -a "${LOG}"
+MERGED="$(find build -maxdepth 1 -name "${IMAGE}" | head -1)"
+[ -n "${MERGED}" ] || MERGED="${IMAGE}"
+cp "${MERGED}" "${OUT}/${IMAGE}"
 
 log "checksum"
-( cd "${OUT}" && sha256sum merged-binary.bin | tee merged-binary.bin.sha256 ) | tee -a "${LOG}"
+( cd "${OUT}" && sha256sum "${IMAGE}" | tee "${IMAGE}.sha256" ) | tee -a "${LOG}"
 
 log "image info"
-python -m esptool --chip esp32h2 image_info "${OUT}/merged-binary.bin" 2>&1 | tee -a "${LOG}" || true
+python -m esptool --chip esp32h2 image_info "${OUT}/${IMAGE}" 2>&1 | tee -a "${LOG}" || true
 ls -l "${OUT}" | tee -a "${LOG}"

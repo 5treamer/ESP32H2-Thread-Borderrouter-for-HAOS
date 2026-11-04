@@ -1,0 +1,6 @@
+# Overlay for the 2 MB flash variant, applied after sdkconfig.defaults:
+#   SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.defaults.2mb"
+# Only the flash size in the image header changes. The partition table
+# (application ends at 0x110000) fits into 2 MB unchanged.
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=n
+CONFIG_ESPTOOLPY_FLASHSIZE_2MB=y
