@@ -58,6 +58,20 @@ Larger flash (8 MB and more) works without changes.
 
 ## Flashing
 
+### Single-file flasher (4 MB boards)
+
+[`flasher/ESP32-H2-Flasher.html`](flasher/ESP32-H2-Flasher.html) contains the 4 MB firmware and all
+settings (address `0x0`, everything else `keep`) and works without internet.
+
+1. Download the file (on GitHub: "Download raw file") and open it in Chrome or Edge on a computer.
+2. Connect the board with a USB data cable, click Connect and select the port.
+3. Click Flash and wait for the success message. Unplug and replug the board.
+
+The page refuses to write to other chips and to boards with less than 4 MB flash. The firmware was
+built from commit `6c8affc`; the same image is stored as `flasher/merged-binary-4MB.bin`.
+
+### esptool-js
+
 Flashing works from any desktop browser with Web Serial support (Chrome, Edge and other
 Chromium-based browsers) on Windows, macOS, Linux or ChromeOS. The steps below use
 [esptool-js](https://espressif.github.io/esptool-js/), the browser version of Espressif's
@@ -215,6 +229,7 @@ Deviations:
 | `.github/workflows/build.yml` | CI build and release |
 | `upstream/` | unmodified reference files from the example |
 | `logs/` | instructions for log submissions |
+| `flasher/` | single-file browser flasher, embedded 4 MB image and checksum |
 
 `main/idf_component.yml` references components via `${IDF_PATH}` and `esp-qa/coexist-cmd` from
 the Espressif Component Registry (plus `espressif/iperf-cmd` and `espressif/iperf` via
@@ -255,6 +270,8 @@ Third-party code keeps its own license:
 - `CMakeLists.txt`, `main/`, `partitions.csv`, `upstream/`: Espressif `ot_rcp` example, CC0-1.0
 - the firmware binary contains ESP-IDF (Apache-2.0), OpenThread (BSD-3-Clause) and further
   components under their respective licenses
+- `flasher/ESP32-H2-Flasher.html` contains esptool-js (Apache-2.0, license text in the file) and
+  pako (MIT and Zlib)
 
 The noncommercial restriction therefore applies only to this project's own files, not to
 ESP-IDF, OpenThread or the Espressif example.
