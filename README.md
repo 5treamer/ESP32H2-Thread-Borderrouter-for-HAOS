@@ -123,6 +123,12 @@ versions call add-ons "apps".
 10. Pair devices in the companion app: Settings > Devices & services > Add device >
     Add Matter device, scan the Matter QR code.
 
+Notes:
+
+- If the add-on was already used with another board, select the new `device` and check the other options.
+- If a Thread network already exists, the log can show `router` or `child` instead of `leader`.
+- Remove Thread credentials (`Network Key`, dataset strings) before sharing add-on logs.
+
 ## Troubleshooting
 
 | Symptom | Cause / action |
